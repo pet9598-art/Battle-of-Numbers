@@ -1188,6 +1188,29 @@
             if (!state.isPlayerTurn) startAITurn();
         }
 
+        function startPvpGame() {
+            if (!currentRoomData) {
+                alert("전장 데이터를 불러오지 못했습니다. 로비로 돌아갑니다.");
+                leaveWaitingRoom();
+                return;
+            }
+
+            // 상대방 닉네임과 아바타 세팅
+            const enemy = currentRoomData[state.oppRole];
+            document.getElementById('ai-name').innerText = enemy.name;
+            document.getElementById('ai-avatar').innerText = enemy.icon;
+            
+            state.isGameOver = false;
+            
+            // 파이어베이스 데이터로 내 화면 완벽 동기화
+            syncPvpState(currentRoomData.gameState);
+            updateInfoPanel(null); 
+            showScreen('game-screen');
+            
+            // 첫 시작 시 배너 띄우기
+            showTurnBanner(state.isPlayerTurn);
+        }
+
         function buildDeck(range) {
             let deck = [];
             
