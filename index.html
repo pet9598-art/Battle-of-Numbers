@@ -107,41 +107,42 @@
         .magic-source-active { border-color: #a855f7 !important; box-shadow: 0 0 15px rgba(168,85,247,0.8); }
 
         @keyframes shake {
-            0% { transform: translate(1px, 1px) rotate(0deg); }
-            10% { transform: translate(-2px, -3px) rotate(-1deg); }
-            20% { transform: translate(-4px, 0px) rotate(2deg); }
-            30% { transform: translate(4px, 3px) rotate(0deg); }
-            40% { transform: translate(2px, -2px) rotate(2deg); }
-            50% { transform: translate(-2px, 3px) rotate(-1deg); }
-            60% { transform: translate(-4px, 2px) rotate(0deg); }
-            70% { transform: translate(4px, 2px) rotate(-2deg); }
-            80% { transform: translate(-2px, -2px) rotate(2deg); }
-            90% { transform: translate(2px, 3px) rotate(0deg); }
-            100% { transform: translate(2px, -3px) rotate(-1deg); }
+            0% { transform: translate(2px, 2px) rotate(0deg); }
+            10% { transform: translate(-4px, -4px) rotate(-2deg); }
+            20% { transform: translate(-6px, 0px) rotate(3deg); }
+            30% { transform: translate(6px, 4px) rotate(0deg); }
+            40% { transform: translate(4px, -4px) rotate(3deg); }
+            50% { transform: translate(-4px, 4px) rotate(-2deg); }
+            60% { transform: translate(-6px, 4px) rotate(0deg); }
+            70% { transform: translate(6px, 4px) rotate(-3deg); }
+            80% { transform: translate(-4px, -4px) rotate(3deg); }
+            90% { transform: translate(4px, 4px) rotate(0deg); }
+            100% { transform: translate(2px, -4px) rotate(-2deg); }
         }
         .shake-screen { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
         
         @keyframes damage-float {
             0% { transform: translateY(0) scale(1); opacity: 1; }
-            10% { transform: translateY(-10px) scale(1.5); }
-            100% { transform: translateY(-80px) scale(1); opacity: 0; }
+            15% { transform: translateY(-15px) scale(2); }
+            100% { transform: translateY(-100px) scale(1); opacity: 0; }
         }
         .damage-text {
             position: absolute;
             color: #ff3333;
             font-weight: 900;
-            font-size: 4rem;
-            text-shadow: 0 0 15px #000, 3px 3px 0px #8a0303;
+            font-size: 5rem;
+            text-shadow: 0 0 20px #000, 4px 4px 0px #8a0303, -2px -2px 0px #fff;
             pointer-events: none;
             z-index: 200;
             animation: damage-float 1s ease-out forwards;
         }
         
-        @keyframes flash-red {
-            0% { background-color: rgba(138, 3, 3, 0.5); }
+        @keyframes flash-hit {
+            0% { background-color: rgba(255, 255, 255, 0.8); }
+            15% { background-color: rgba(180, 0, 0, 0.7); }
             100% { background-color: transparent; }
         }
-        .flash-overlay { animation: flash-red 0.3s ease-out; }
+        .flash-overlay { animation: flash-hit 0.4s ease-out; }
 
         .icon-btn { filter: grayscale(1) opacity(0.5); transition: all 0.2s; }
         .icon-btn.selected { filter: grayscale(0) opacity(1); transform: scale(1.2); text-shadow: 0 0 15px var(--glow-gold); }
@@ -836,8 +837,6 @@
                     } else if (state.isPvpMode && document.getElementById('game-screen').classList.contains('active')) {
                         syncPvpState(data.gameState);
                     }
-                } else if (data.status === 'finished') {
-                    // 게임 종료 후 결과창만 띄워둔 상태
                 }
             });
         }
@@ -946,7 +945,6 @@
                 for(let i=0; i<37; i++) hostDeck.push(generateCard(config.range));
                 for(let i=0; i<37; i++) chalDeck.push(generateCard(config.range));
 
-                // 11 이상의 위대한 소수는 오직 이곳에서만 3장씩 강제 배정 (일반 생성 불가)
                 const primeList = [11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97];
                 for (let i=0; i<3; i++) {
                     hostDeck.push({ type: 'monster', num: primeList[Math.floor(Math.random() * primeList.length)], stars: 1, ready: false, isPrime: true });
@@ -1017,15 +1015,15 @@
 
             state.isPlayerTurn = (gs.turn === state.myRole);
             
-            if (!wasMyTurn && state.isPlayerTurn && prevTurnCount === state.turnCount) {
-                showTurnBanner(true);
-                setStatus("자네의 차례일세.");
-            } else if (wasMyTurn && !state.isPlayerTurn) {
-                showTurnBanner(false);
-                setStatus("상대의 차례일세...");
-            } else if (prevTurnCount !== state.turnCount && state.isPlayerTurn) {
-                showTurnBanner(true);
-                setStatus("자네의 차례일세.");
+            // 배너 애니메이션: 이전 턴과 달라졌거나, 턴 소유권이 바뀌었을 때
+            if (wasMyTurn !== state.isPlayerTurn) {
+                if (!wasMyTurn && state.isPlayerTurn) {
+                    showTurnBanner(true);
+                    setStatus("자네의 차례일세.");
+                } else if (wasMyTurn && !state.isPlayerTurn) {
+                    showTurnBanner(false);
+                    setStatus("상대의 차례일세...");
+                }
             }
 
             if (gs.lastLog && gs.lastLog !== state.lastLog) {
@@ -1061,10 +1059,6 @@
 
             db.ref('rooms/' + currentRoomId + '/gameState').update(updateData);
         }
-
-        // ==========================================
-        // 기존 로컬 게임 / 공통 로직
-        // ==========================================
 
         function showNarrator(text) {
             const box = document.getElementById('narrator-box');
@@ -1182,7 +1176,6 @@
                 state.aiDeck.push(generateCard(config.range));
             }
             
-            // 11 이상의 위대한 소수는 오직 이곳에서만 3장씩 강제 배정 (일반 생성 불가)
             const primeList = [11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97];
             for (let i=0; i<3; i++) {
                 state.playerDeck.push({ type: 'monster', num: primeList[Math.floor(Math.random() * primeList.length)], stars: 1, ready: false, isPrime: true });
@@ -1239,7 +1232,6 @@
                 return { type: 'magic', ...MAGIC_TYPES[Math.floor(Math.random() * MAGIC_TYPES.length)] };
             } else {
                 let num;
-                // 11 이상의 소수가 아예 생성되지 못하도록 원천 차단 (무조건 다시 뽑음)
                 do {
                     if (rand < 0.13) num = 1;
                     else if (range <= 20) {
@@ -1769,12 +1761,14 @@
                 if (enemy.num % myCard.num === 0) {
                     state.aiField[targetIdx] = null;
                     showEffect('💥', 'ai-field', targetIdx);
+                    triggerImpact(); // 타격감 증폭
                     addLog("배수 공격! 적 파괴."); success = true;
                 } else setStatus(`적 카드가 ${myCard.num}의 배수가 아닐세.`);
             } else if (card.id === 'M7') {
                 if (myCard.num % enemy.num === 0) {
                     state.aiField[targetIdx] = null; state.playerField[sourceIdx] = null;
                     showEffect('🗡️', 'ai-field', targetIdx);
+                    triggerImpact(); // 타격감 증폭
                     addLog("약수 침투! 동반 파괴."); success = true;
                 } else setStatus(`적 카드가 ${myCard.num}의 약수가 아닐세.`);
             }
@@ -1850,7 +1844,12 @@
             if(pDie) state.playerField[myIdx] = null; else state.playerField[myIdx].ready = false;
             if(eDie) state.aiField[enemyIdx] = null;
 
-            showEffect('⚔️', 'ai-field', enemyIdx); addLog(msg); updateUI();
+            showEffect('⚔️', 'ai-field', enemyIdx); addLog(msg); 
+            
+            // 타격감 증진 (카메라 진동, 플래시)
+            triggerImpact();
+
+            updateUI();
             
             if (state.isPvpMode) pushPvpState(`${myProfile.name}이(가) 공격하여 몬스터가 파괴되었네.`);
 
@@ -1914,6 +1913,8 @@
             state.isPlayerTurn = false; state.selectedHandIdx = null; state.selectedFieldIdx = null;
             state.activeMagicSourceIdx = null;
             
+            showTurnBanner(false); // 로컬이든 PVP이든 '상대의 턴' 배너 트리거
+
             if (state.isPvpMode) {
                 state.playerField.forEach(c => { if(c) c.ready = true; });
                 state.turnCount++;
@@ -1931,7 +1932,7 @@
                     [`${state.myRole}/hand`]: state.playerHand || [],
                     [`${state.myRole}/hp`]: state.playerHP,
                     [`${state.oppRole}/ap`]: 4, 
-                    [`${state.oppRole}/summonCount`]: 0, // 턴 넘어갈 때 상대 소환 횟수 초기화
+                    [`${state.oppRole}/summonCount`]: 0,
                     [`${state.oppRole}/field`]: safeAiField
                 };
                 
@@ -1940,7 +1941,6 @@
                 return;
             }
 
-            showTurnBanner(false);
             updateUI(); await startAITurn();
         }
 
@@ -2016,6 +2016,8 @@
                                 addLog("적과 동반 파괴되었네.");
                             }
                             showEffect('💥', 'player-field', pIdx);
+                            triggerImpact(); // 적 공격시에도 타격감
+
                             aiAP--; actionTaken = true;
                         }
                     }
@@ -2147,6 +2149,18 @@
             el.innerText = emoji; layer.appendChild(el);
             setTimeout(() => el.remove(), 600);
         }
+
+        function triggerImpact() {
+            document.body.classList.add('shake-screen');
+            setTimeout(() => document.body.classList.remove('shake-screen'), 400);
+
+            const vignette = document.querySelector('.vignette');
+            if(vignette) {
+                vignette.classList.add('flash-overlay');
+                setTimeout(() => vignette.classList.remove('flash-overlay'), 400);
+            }
+        }
+
         function showDamage(amount, containerId) {
             const layer = document.getElementById('effect-layer');
             if(!layer) return;
@@ -2162,15 +2176,9 @@
             layer.appendChild(el);
             setTimeout(() => el.remove(), 1000);
             
-            document.body.classList.add('shake-screen');
-            setTimeout(() => document.body.classList.remove('shake-screen'), 400);
-
-            const vignette = document.querySelector('.vignette');
-            if(vignette) {
-                vignette.classList.add('flash-overlay');
-                setTimeout(() => vignette.classList.remove('flash-overlay'), 300);
-            }
+            triggerImpact();
         }
+
         function checkGameEnd() {
             if (state.playerHP <= 0 || state.aiHP <= 0) {
                 state.isGameOver = true;
@@ -2191,7 +2199,7 @@
                     }
                 }
                 
-                if (state.isPvpMode && currentRoomId) {
+                if (state.isPvpMode && currentRoomId && isHost) {
                     db.ref('rooms/' + currentRoomId).update({ status: 'finished' });
                 }
                 state.isTutorial = false;
