@@ -411,7 +411,10 @@
         </div>
 
         <div class="w-full flex justify-between items-center px-4 py-2 shrink-0 z-30 relative">
-            <div id="current-turn-label" class="text-lg md:text-xl font-black tracking-widest text-[var(--parchment)]">자네의 턴</div>
+            <div class="flex items-center gap-3">
+                <button onclick="surrenderGame()" class="text-[10px] text-red-500 hover:text-white border border-red-900/50 bg-red-950/30 px-2 py-1 transition-all rounded-sm shadow-sm">항복</button>
+                <div id="current-turn-label" class="text-lg md:text-xl font-black tracking-widest text-[var(--parchment)]">자네의 턴</div>
+            </div>
             <div id="turn-count" class="text-xs opacity-50 uppercase font-bold tracking-widest">턴 01</div>
         </div>
 
@@ -655,6 +658,7 @@
             };
 
             newRoomRef.set(roomData);
+            // 대기실에서는 연결이 끊기면 방이 사라지게 설정 (게임 시작 후 취소됨)
             newRoomRef.onDisconnect().remove();
 
             closeCreateRoomModal();
@@ -806,17 +810,21 @@
             db.ref('rooms/' + currentRoomId).on('value', snap => {
                 const data = snap.val();
                 
+                // 1. 방이 삭제되었을 때 처리
                 if(!data) {
                     if(currentRoomId) {
-                        if (!state.isGameOver) alert("전장이 소멸되었습니다.");
+                        if (!state.isGameOver) {
+                            alert("상대방의 연결이 끊겨 전장이 소멸되었습니다.");
+                            showScreen('pvp-lobby-screen');
+                        }
                         currentRoomId = null;
                         currentRoomData = null;
                         state.isPvpMode = false;
-                        showScreen('pvp-lobby-screen');
                     }
                     return;
                 }
                 
+                // 2. 대기실에서 호스트가 도전자를 추방했을 때
                 if(!isHost && !data.challenger && data.status === 'waiting') {
                     alert("전장에서 추방당했습니다.");
                     db.ref('rooms/' + currentRoomId).off();
@@ -825,6 +833,14 @@
                     state.isPvpMode = false;
                     showScreen('pvp-lobby-screen');
                     return;
+                }
+
+                // 3. 게임 중 도전자가 도망쳤을 때 (호스트 시점)
+                if(isHost && !data.challenger && data.status === 'playing' && !state.isGameOver) {
+                    alert("도전자가 전장에서 도망쳤습니다.");
+                    state.aiHP = 0;
+                    checkGameEnd();
+                    updateUI();
                 }
 
                 currentRoomData = data;
@@ -1006,7 +1022,7 @@
 
             state.isPlayerTurn = (gs.turn === state.myRole);
             
-            // 배너 애니메이션: 이전 턴과 달라졌거나, 턴 소유권이 바뀌었을 때
+            // 배너 애니메이션 트리거
             if (wasMyTurn !== state.isPlayerTurn) {
                 if (!wasMyTurn && state.isPlayerTurn) {
                     showTurnBanner(true);
@@ -1049,6 +1065,18 @@
             };
 
             db.ref('rooms/' + currentRoomId + '/gameState').update(updateData);
+        }
+
+        function surrenderGame() {
+            if (state.isGameOver || state.isTutorial) return;
+            if (!confirm("정말로 스스로 영혼을 포기하시겠습니까?")) return;
+            
+            state.playerHP = 0;
+            if (state.isPvpMode) {
+                pushPvpState(`${myProfile.name}이(가) 두려움에 떨며 항복했네.`);
+            }
+            updateUI();
+            checkGameEnd();
         }
 
         function showNarrator(text) {
@@ -1195,42 +1223,43 @@
                 return;
             }
 
-            // 상대방 닉네임과 아바타 세팅
+            // 🔥 [버그 수정] 게임 시작 후 네트워크 불안정으로 인한 자동 방 폭파 방지
+            const roomRef = db.ref('rooms/' + currentRoomId);
+            if (isHost) {
+                roomRef.onDisconnect().cancel();
+            } else {
+                roomRef.child('challenger').onDisconnect().cancel();
+            }
+
             const enemy = currentRoomData[state.oppRole];
             document.getElementById('ai-name').innerText = enemy.name;
             document.getElementById('ai-avatar').innerText = enemy.icon;
             
             state.isGameOver = false;
             
-            // 파이어베이스 데이터로 내 화면 완벽 동기화
             syncPvpState(currentRoomData.gameState);
             updateInfoPanel(null); 
             showScreen('game-screen');
             
-            // 첫 시작 시 배너 띄우기
             showTurnBanner(state.isPlayerTurn);
         }
 
         function buildDeck(range) {
             let deck = [];
             
-            // 1. 마법 카드 4장 확정 추가
             for(let i = 0; i < 4; i++) {
                 deck.push({ type: 'magic', ...MAGIC_TYPES[Math.floor(Math.random() * MAGIC_TYPES.length)] });
             }
             
-            // 2. 위대한 소수 3장 확정 추가 (일반 소환 불가)
             const primeList = [11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97];
             for (let i = 0; i < 3; i++) {
                 deck.push({ type: 'monster', num: primeList[Math.floor(Math.random() * primeList.length)], stars: 1, ready: false, isPrime: true });
             }
             
-            // 3. 일반 몬스터 33장 추가 (총 40장 완성)
             for(let i = 0; i < 33; i++) {
                 deck.push(generateNormalMonster(range));
             }
             
-            // 4. 덱 셔플
             deck.sort(() => Math.random() - 0.5);
             return deck;
         }
@@ -1239,9 +1268,8 @@
             const rand = Math.random();
             let num;
             
-            // 11 이상의 소수가 아예 생성되지 못하도록 원천 차단
             do {
-                if (rand < 0.13) num = 1; // 희귀 카드(1) 확률
+                if (rand < 0.13) num = 1; 
                 else if (range <= 20) {
                     if (rand < 0.63) num = Math.floor(Math.random() * 8) + 2; 
                     else num = Math.floor(Math.random() * 11) + 10; 
@@ -1768,14 +1796,14 @@
                 if (enemy.num % myCard.num === 0) {
                     state.aiField[targetIdx] = null;
                     showEffect('💥', 'ai-field', targetIdx);
-                    triggerImpact(); // 타격감 증폭
+                    triggerImpact(); 
                     addLog("배수 공격! 적 파괴."); success = true;
                 } else setStatus(`적 카드가 ${myCard.num}의 배수가 아닐세.`);
             } else if (card.id === 'M7') {
                 if (myCard.num % enemy.num === 0) {
                     state.aiField[targetIdx] = null; state.playerField[sourceIdx] = null;
                     showEffect('🗡️', 'ai-field', targetIdx);
-                    triggerImpact(); // 타격감 증폭
+                    triggerImpact(); 
                     addLog("약수 침투! 동반 파괴."); success = true;
                 } else setStatus(`적 카드가 ${myCard.num}의 약수가 아닐세.`);
             }
@@ -1853,7 +1881,6 @@
 
             showEffect('⚔️', 'ai-field', enemyIdx); addLog(msg); 
             
-            // 타격감 증진 (카메라 진동, 플래시)
             triggerImpact();
 
             updateUI();
@@ -1920,7 +1947,7 @@
             state.isPlayerTurn = false; state.selectedHandIdx = null; state.selectedFieldIdx = null;
             state.activeMagicSourceIdx = null;
             
-            showTurnBanner(false); // 로컬이든 PVP이든 '상대의 턴' 배너 트리거
+            showTurnBanner(false); 
 
             if (state.isPvpMode) {
                 state.playerField.forEach(c => { if(c) c.ready = true; });
@@ -2023,7 +2050,7 @@
                                 addLog("적과 동반 파괴되었네.");
                             }
                             showEffect('💥', 'player-field', pIdx);
-                            triggerImpact(); // 적 공격시에도 타격감
+                            triggerImpact(); 
 
                             aiAP--; actionTaken = true;
                         }
@@ -2189,7 +2216,7 @@
         function checkGameEnd() {
             if (state.playerHP <= 0 || state.aiHP <= 0) {
                 state.isGameOver = true;
-                const win = state.aiHP <= 0;
+                const win = state.aiHP <= 0 && state.playerHP > 0;
                 const modal = document.getElementById('result-modal');
                 if(modal) {
                     modal.classList.remove('hidden'); modal.classList.add('flex');
