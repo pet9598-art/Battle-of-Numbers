@@ -669,9 +669,9 @@
             { id: 'M2', name: '최대공약수 함정', desc: '적 몬스터를 중심수와의 최대공약수로 약화. (소수 불가)' },
             { id: 'M3', name: '소수 소환', desc: '내 덱에 있는 11 이상의 소수를 1장 제물 없이 소환.' },
             { id: 'M4', name: '약수 마법', desc: '내 몬스터를 약수/배수로 가지는 적 몬스터 약화.' },
-            { id: 'M5', name: '배수 마법', desc: '내 몬스터 숫자를 2~4배 강화.' },
+            { id: 'M5', name: '배수 마법', desc: '내 몬스터 숫자를 2배로 강화.' },
             { id: 'M6', name: '배수 공격', desc: '내 몬스터의 배수인 적 몬스터 즉시 파괴.' },
-            { id: 'M7', name: '약수 침투', desc: '내 몬스터의 약수인 적 몬스터와 동반 파괴.' }
+            { id: 'M7', name: '약수 침투', desc: '내 몬스터의 약수인 적 몬스터를 파괴.' }
         ];
 
         let state = {
@@ -1894,8 +1894,8 @@
                     return setStatus("덱에 위대한 소수 카드가 남아있지 않네.");
                 }
             } else if (card.id === 'M5' && side === 'player' && state.playerField[idx]) {
-                state.playerField[idx].num *= (Math.floor(Math.random() * 3) + 2);
-                addLog(`배수 마법! 힘 증가.`); success = true;
+                state.playerField[idx].num *= 2;
+                addLog(`배수 마법! 힘 2배 증가.`); success = true;
             } else {
                 setStatus("유효하지 않은 대상일세.");
             }
@@ -1927,10 +1927,10 @@
                 } else setStatus(`적 카드가 ${myCard.num}의 배수가 아닐세.`);
             } else if (card.id === 'M7') {
                 if (myCard.num % enemy.num === 0) {
-                    state.aiField[targetIdx] = null; state.playerField[sourceIdx] = null;
+                    state.aiField[targetIdx] = null;
                     showEffect('🗡️', 'ai-field', targetIdx);
                     triggerImpact(); 
-                    addLog("약수 침투! 동반 파괴."); success = true;
+                    addLog("약수 침투! 적 파괴."); success = true;
                 } else setStatus(`적 카드가 ${myCard.num}의 약수가 아닐세.`);
             }
 
