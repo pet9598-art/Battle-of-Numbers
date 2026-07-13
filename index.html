@@ -97,6 +97,13 @@
         }
         .card.magic-card::before { border-color: rgba(168,85,247, 0.3); }
 
+        .card.magic-card-green {
+            background: linear-gradient(135deg, #064e3b 0%, #047857 100%);
+            border-color: #10b981; color: #d1fae5;
+            box-shadow: 0 0 15px rgba(16,185,129,0.5), inset 0 0 15px rgba(16,185,129, 0.4);
+        }
+        .card.magic-card-green::before { border-color: rgba(16,185,129, 0.3); }
+
         .card.summoning-sickness { filter: brightness(0.6) saturate(0.8); }
         
         /* 슬롯 디자인 */
@@ -119,11 +126,11 @@
         }
         .hp-segment {
             height: 100%; transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
-            background-color: var(--blood); /* 기본 색상 붉은색 */
+            background-color: var(--blood);
             background-image: linear-gradient(to bottom, rgba(255,255,255,0.3) 0%, rgba(255,255,255,0) 50%, rgba(0,0,0,0.2) 100%);
         }
-        .hp-enemy { background-color: #991b1b; } /* 적 HP는 약간 어두운 붉은색 */
-        .hp-player { background-color: #dc2626; } /* 내 HP는 밝은 붉은색 */
+        .hp-enemy { background-color: #991b1b; }
+        .hp-player { background-color: #dc2626; }
 
         /* 크리스탈 형태의 AP 점수 */
         .action-point { 
@@ -505,7 +512,10 @@
         <div class="w-full flex justify-between items-center px-4 py-2 shrink-0 z-30 relative bg-black/40 border-b border-white/5 backdrop-blur-sm">
             <div class="flex items-center gap-3">
                 <button onclick="surrenderGame()" class="btn-fantasy text-[10px] text-red-400 px-3 py-1.5 rounded-sm border-red-900/50 uppercase tracking-widest font-bold">항복</button>
-                <div id="current-turn-label" class="text-lg md:text-xl font-black tracking-widest text-[var(--star-gold)] drop-shadow-md">자네의 턴</div>
+                <div class="flex items-center">
+                    <div id="current-turn-label" class="text-lg md:text-xl font-black tracking-widest text-[var(--star-gold)] drop-shadow-md">자네의 턴</div>
+                    <span id="timer-display" class="hidden ml-3 text-sm font-bold tracking-widest bg-black/50 px-2 py-0.5 rounded-full border border-white/10">⏱ 30s</span>
+                </div>
             </div>
             <div class="flex items-center gap-2 bg-black/50 px-3 py-1 rounded-full border border-white/10">
                 <div class="w-1.5 h-1.5 rounded-full bg-emerald-500 pulse-green"></div>
@@ -671,7 +681,11 @@
             { id: 'M4', name: '약수 마법', desc: '내 몬스터를 약수/배수로 가지는 적 몬스터 약화.' },
             { id: 'M5', name: '배수 마법', desc: '내 몬스터 숫자를 2배로 강화.' },
             { id: 'M6', name: '배수 공격', desc: '내 몬스터의 배수인 적 몬스터 즉시 파괴.' },
-            { id: 'M7', name: '약수 침투', desc: '내 몬스터의 약수인 적 몬스터를 파괴.' }
+            { id: 'M7', name: '약수 침투', desc: '내 몬스터의 약수인 적 몬스터를 파괴.' },
+            { id: 'M8', name: '공명 더하기', desc: '내 몬스터 두 마리의 합이 적보다 크면 적 파괴.' },
+            { id: 'M9', name: '소수 폭격', desc: '내 위대한 소수의 힘 절반(50%)만큼 적 본체 직접 타격.' },
+            { id: 'M10', name: '약수 지뢰', desc: '내 몬스터의 배수인 적 몬스터 숫자를 중심수로 변경.' },
+            { id: 'M11', name: '슈퍼 드로우', desc: '손패를 모두 버리고 덱에서 카드 6장을 무작위로 뽑음.' }
         ];
 
         let state = {
@@ -682,7 +696,7 @@
             playerAP: 4, summonCount: 0, baseNumber: 7,
             isPlayerTurn: true, isProcessing: false,
             selectedHandIdx: null, selectedFieldIdx: null, draggedHandIdx: null,
-            activeMagicSourceIdx: null,
+            activeMagicSources: [],
             isTutorial: false, tutStep: 0,
             
             isPvpMode: false,
@@ -690,6 +704,7 @@
             oppRole: null,
             lastLog: "",
             isGameOver: false,
+            timeLeft: 30, // 턴 타이머 시간
 
             difficultyConfigs: {
                 1: { name: '눈먼 들개', range: 20, hp: 40, avatar: '🐺' },
@@ -703,6 +718,53 @@
         let currentRoomId = null;
         let currentRoomData = null;
         let isHost = false;
+        let timerInterval = null; // 타이머 인터벌 변수
+
+        // 타이머 제어 함수
+        function startTimer() {
+            if (!state.isPvpMode) return;
+            stopTimer();
+            state.timeLeft = 30;
+            const timerEl = document.getElementById('timer-display');
+            timerEl.classList.remove('hidden', 'text-red-500', 'animate-pulse');
+            
+            if (state.isPlayerTurn) {
+                timerEl.classList.add('text-emerald-400');
+                timerEl.classList.remove('text-gray-400');
+            } else {
+                timerEl.classList.add('text-gray-400');
+                timerEl.classList.remove('text-emerald-400');
+            }
+
+            timerEl.innerText = `⏱ ${state.timeLeft}s`;
+
+            timerInterval = setInterval(() => {
+                state.timeLeft--;
+                timerEl.innerText = `⏱ ${state.timeLeft}s`;
+                
+                if (state.timeLeft <= 10) {
+                    timerEl.classList.remove('text-emerald-400', 'text-gray-400');
+                    timerEl.classList.add('text-red-500', 'animate-pulse');
+                }
+
+                if (state.timeLeft <= 0) {
+                    stopTimer();
+                    if (state.isPlayerTurn && !state.isGameOver) {
+                        addLog("시간 초과로 턴이 종료되었습니다.");
+                        endTurn();
+                    }
+                }
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (timerInterval) clearInterval(timerInterval);
+            const timerEl = document.getElementById('timer-display');
+            if (timerEl) {
+                timerEl.classList.add('hidden');
+                timerEl.classList.remove('text-red-500', 'animate-pulse', 'text-emerald-400', 'text-gray-400');
+            }
+        }
 
         function openProfileModal() {
             document.getElementById('profile-modal').classList.remove('hidden');
@@ -739,6 +801,7 @@
         function exitLobby() {
             db.ref('rooms').off();
             showScreen('home-screen');
+            stopTimer();
         }
 
         function openCreateRoomModal() {
@@ -879,6 +942,7 @@
 
         function leaveWaitingRoom() {
             state.isPvpMode = false;
+            stopTimer();
             if(!currentRoomId) {
                 showScreen('pvp-lobby-screen');
                 listenToRooms();
@@ -900,6 +964,7 @@
         function exitPvpResult() {
             document.getElementById('result-modal').classList.add('hidden');
             document.getElementById('result-modal').classList.remove('flex');
+            stopTimer();
             leaveWaitingRoom();
         }
 
@@ -929,6 +994,7 @@
                         currentRoomId = null;
                         currentRoomData = null;
                         state.isPvpMode = false;
+                        stopTimer();
                     }
                     return;
                 }
@@ -1129,14 +1195,19 @@
 
             state.isPlayerTurn = (gs.turn === state.myRole);
             
+            // 배너와 타이머 트리거
             if (wasMyTurn !== state.isPlayerTurn) {
                 if (!wasMyTurn && state.isPlayerTurn) {
                     showTurnBanner(true);
                     setStatus("자네의 차례일세.");
+                    startTimer();
                 } else if (wasMyTurn && !state.isPlayerTurn) {
                     showTurnBanner(false);
                     setStatus("상대의 차례일세...");
+                    startTimer();
                 }
+            } else if (prevTurnCount !== state.turnCount) {
+                startTimer(); // 예비 타이머 초기화
             }
 
             if (gs.lastLog && gs.lastLog !== state.lastLog) {
@@ -1177,6 +1248,7 @@
             if (state.isGameOver || state.isTutorial) return;
             if (!confirm("정말로 스스로 영혼을 포기하시겠습니까?")) return;
             
+            stopTimer();
             state.playerHP = 0;
             if (state.isPvpMode) {
                 pushPvpState(`${myProfile.name}이(가) 두려움에 떨며 항복했네.`);
@@ -1210,6 +1282,7 @@
             state.difficulty = 99; 
             state.playerHP = 50; state.aiHP = 10; state.aiMaxHP = 10;
             state.isGameOver = false;
+            stopTimer();
             
             state.playerHand = [
                 { type: 'monster', num: 3, stars: 1, ready: false, isPrime: false },
@@ -1222,7 +1295,7 @@
             state.aiField = [{ type: 'monster', num: 2, stars: 1, ready: true, isPrime: false }, null, null];
             
             state.playerAP = 4; state.summonCount = 0;
-            state.selectedHandIdx = null; state.selectedFieldIdx = null; state.draggedHandIdx = null; state.activeMagicSourceIdx = null;
+            state.selectedHandIdx = null; state.selectedFieldIdx = null; state.draggedHandIdx = null; state.activeMagicSources = [];
             
             document.getElementById('ai-name').innerText = state.difficultyConfigs[99].name;
             document.getElementById('ai-avatar').innerText = state.difficultyConfigs[99].avatar;
@@ -1251,6 +1324,7 @@
             } else {
                 state.isPvpMode = false;
                 document.getElementById('ai-deck-count').classList.add('hidden');
+                stopTimer();
             }
             
             showScreen('dice-screen');
@@ -1293,7 +1367,7 @@
             state.playerField = [null,null,null]; state.aiField = [null,null,null];
             state.playerAP = 4; state.summonCount = 0; 
             state.selectedHandIdx = null; state.selectedFieldIdx = null; state.draggedHandIdx = null;
-            state.activeMagicSourceIdx = null;
+            state.activeMagicSources = [];
             state.isGameOver = false;
             
             state.playerDeck = buildDeck(config.range);
@@ -1341,18 +1415,18 @@
             document.getElementById('ai-avatar').innerText = enemy.icon;
             
             state.isGameOver = false;
+            state.isPlayerTurn = false; // 강제 초기화로 syncPvpState에서 배너 및 타이머를 확실하게 트리거
             
             syncPvpState(currentRoomData.gameState);
             updateInfoPanel(null); 
             showScreen('game-screen');
-            
-            showTurnBanner(state.isPlayerTurn);
         }
 
         function buildDeck(range) {
             let deck = [];
             
-            for(let i = 0; i < 4; i++) {
+            // 마법 카드 개수 상향 (4장 -> 6장)
+            for(let i = 0; i < 6; i++) {
                 deck.push({ type: 'magic', ...MAGIC_TYPES[Math.floor(Math.random() * MAGIC_TYPES.length)] });
             }
             
@@ -1361,7 +1435,8 @@
                 deck.push({ type: 'monster', num: primeList[Math.floor(Math.random() * primeList.length)], stars: 1, ready: false, isPrime: true });
             }
             
-            for(let i = 0; i < 33; i++) {
+            // 일반 몬스터 (33장 -> 31장)
+            for(let i = 0; i < 31; i++) {
                 deck.push(generateNormalMonster(range));
             }
             
@@ -1370,11 +1445,11 @@
         }
 
         function generateNormalMonster(range) {
-            const rand = Math.random();
             let num;
-            
             do {
-                if (rand < 0.13) num = 1; 
+                const rand = Math.random();
+                // 희귀 제물 카드(1) 드랍률 너프 (13% -> 6%)
+                if (rand < 0.06) num = 1; 
                 else if (range <= 20) {
                     if (rand < 0.63) num = Math.floor(Math.random() * 8) + 2; 
                     else num = Math.floor(Math.random() * 11) + 10; 
@@ -1439,15 +1514,19 @@
                     </div>
                 `;
             } else {
+                const isGreen = card.id === 'M11';
+                const cardTheme = isGreen ? 'magic-card-green' : 'magic-card';
+                const textTheme = isGreen ? 'text-[#10b981]' : 'text-purple-400';
+                
                 content = `
-                    <div class="card magic-card w-24 h-32 mx-auto flex flex-col items-center justify-center relative mb-5 shadow-lg info-fade-in cursor-default hover:translate-y-0 hover:brightness-100">
-                        <div class="absolute top-2 text-[10px] text-purple-300 font-bold tracking-widest">MAGIC</div>
+                    <div class="card ${cardTheme} w-24 h-32 mx-auto flex flex-col items-center justify-center relative mb-5 shadow-lg info-fade-in cursor-default hover:translate-y-0 hover:brightness-100">
+                        <div class="absolute top-2 text-[10px] ${isGreen ? 'text-emerald-300' : 'text-purple-300'} font-bold tracking-widest">MAGIC</div>
                         <div class="text-sm font-black text-center px-2 break-keep leading-tight">${card.name}</div>
                     </div>
                     <div class="w-full text-left flex flex-col gap-2 text-xs info-fade-in text-[var(--parchment)]">
                         <div class="bg-black/60 p-3 border border-white/10 rounded-sm shadow-inner h-24">
-                            <p class="text-purple-400 font-black text-xs border-b border-purple-900/50 pb-1.5 mb-2">심연의 마법</p>
-                            <p class="text-[11px] leading-relaxed text-purple-100 opacity-90">${card.desc}</p>
+                            <p class="${textTheme} font-black text-xs border-b border-white/10 pb-1.5 mb-2">심연의 마법</p>
+                            <p class="text-[11px] leading-relaxed text-white opacity-90">${card.desc}</p>
                         </div>
                     </div>
                 `;
@@ -1527,9 +1606,10 @@
                         <div class="${numClass} font-black ${hasBonus ? 'underline decoration-double' : ''} drop-shadow-sm">${card.num}</div>
                     `;
                 } else {
-                    el.className = `${baseClasses} card magic-card`;
+                    const isGreen = card.id === 'M11';
+                    el.className = `${baseClasses} card ${isGreen ? 'magic-card-green' : 'magic-card'}`;
                     el.innerHTML = `
-                        <div class="absolute top-2 text-[8px] text-purple-300 font-bold tracking-wider">MAGIC</div>
+                        <div class="absolute top-2 text-[8px] ${isGreen ? 'text-emerald-300' : 'text-purple-300'} font-bold tracking-wider">MAGIC</div>
                         <div class="text-[10px] font-black text-center px-1 break-keep leading-tight drop-shadow-sm">${card.name}</div>
                     `;
                 }
@@ -1560,9 +1640,14 @@
                             }
                         }
                     } else if (card.type === 'magic') {
-                        if (['M4', 'M6', 'M7'].includes(card.id)) {
-                            if (state.activeMagicSourceIdx === null && state.playerField[idx]) valid = true;
-                            else if (state.activeMagicSourceIdx !== null && state.playerField[idx]) valid = true;
+                        if (['M4', 'M6', 'M7', 'M10'].includes(card.id)) {
+                            if (state.activeMagicSources.length === 0 && state.playerField[idx]) valid = true;
+                        } else if (card.id === 'M8') {
+                            if (state.activeMagicSources.length < 2 && state.playerField[idx]) valid = true;
+                        } else if (card.id === 'M9' && state.playerField[idx] && state.playerField[idx].isPrime) {
+                            valid = true;
+                        } else if (card.id === 'M11') {
+                            valid = true;
                         } else {
                             if (card.id === 'M1' && state.playerField[idx]) valid = true;
                             if (card.id === 'M3' && !state.playerField[idx] && state.summonCount < 2) valid = true;
@@ -1589,9 +1674,16 @@
                             }
                         }
                     } else if (card.type === 'magic') {
-                        if (['M4', 'M6', 'M7'].includes(card.id)) {
-                            if (state.activeMagicSourceIdx === null && state.playerField[idx]) valid = true;
-                            else if (state.activeMagicSourceIdx !== null && state.playerField[idx]) valid = true;
+                        if (['M4', 'M6', 'M7', 'M10'].includes(card.id)) {
+                            if (state.activeMagicSources.length === 0 && state.playerField[idx]) valid = true;
+                            else if (state.activeMagicSources.length === 1 && state.playerField[idx]) valid = true;
+                        } else if (card.id === 'M8') {
+                            if (state.activeMagicSources.length < 2 && state.playerField[idx]) valid = true;
+                            else if (state.activeMagicSources.length === 2 && state.playerField[idx]) valid = true;
+                        } else if (card.id === 'M9' && state.playerField[idx] && state.playerField[idx].isPrime) {
+                            valid = true;
+                        } else if (card.id === 'M11') {
+                            valid = true;
                         } else {
                             if (card.id === 'M1' && state.playerField[idx]) valid = true;
                             if (card.id === 'M3' && !state.playerField[idx] && state.summonCount < 2) valid = true;
@@ -1615,7 +1707,7 @@
                     
                     el.className = `w-full h-full flex flex-col items-center justify-center cursor-pointer ${!card.ready ? 'summoning-sickness' : ''} ${state.selectedFieldIdx === idx ? 'card-selected' : ''} ${extraClass}`;
                     
-                    if (state.activeMagicSourceIdx === idx) {
+                    if (state.activeMagicSources.includes(idx)) {
                         el.classList.remove('border-[var(--parchment)]', 'border-cyan-400');
                         el.classList.add('magic-source-active');
                     }
@@ -1643,12 +1735,17 @@
                     let valid = false;
                     if (card.type === 'magic' && state.aiField[idx]) {
                         if (['M2'].includes(card.id)) valid = true;
-                        else if (['M4', 'M6', 'M7'].includes(card.id) && state.activeMagicSourceIdx !== null) {
-                            const myCard = state.playerField[state.activeMagicSourceIdx];
+                        else if (['M4', 'M6', 'M7', 'M10'].includes(card.id) && state.activeMagicSources.length === 1) {
+                            const myCard = state.playerField[state.activeMagicSources[0]];
                             const enemyCard = state.aiField[idx];
                             if (card.id === 'M4' && (enemyCard.num % myCard.num === 0 || myCard.num % enemyCard.num === 0)) valid = true;
                             if (card.id === 'M6' && enemyCard.num % myCard.num === 0) valid = true;
                             if (card.id === 'M7' && myCard.num % enemyCard.num === 0) valid = true;
+                            if (card.id === 'M10' && enemyCard.num % myCard.num === 0) valid = true;
+                        } else if (card.id === 'M8' && state.activeMagicSources.length === 2) {
+                            const my1 = state.playerField[state.activeMagicSources[0]];
+                            const my2 = state.playerField[state.activeMagicSources[1]];
+                            if (my1.num + my2.num > state.aiField[idx].num) valid = true;
                         }
                     }
                     if(valid) slot.classList.add('slot-valid-target');
@@ -1662,12 +1759,17 @@
                     let valid = false;
                     if (card.type === 'magic' && state.aiField[idx]) {
                         if (['M2'].includes(card.id)) valid = true;
-                        else if (['M4', 'M6', 'M7'].includes(card.id) && state.activeMagicSourceIdx !== null) {
-                            const myCard = state.playerField[state.activeMagicSourceIdx];
+                        else if (['M4', 'M6', 'M7', 'M10'].includes(card.id) && state.activeMagicSources.length === 1) {
+                            const myCard = state.playerField[state.activeMagicSources[0]];
                             const enemyCard = state.aiField[idx];
                             if (card.id === 'M4' && (enemyCard.num % myCard.num === 0 || myCard.num % enemyCard.num === 0)) valid = true;
                             if (card.id === 'M6' && enemyCard.num % myCard.num === 0) valid = true;
                             if (card.id === 'M7' && myCard.num % enemyCard.num === 0) valid = true;
+                            if (card.id === 'M10' && enemyCard.num % myCard.num === 0) valid = true;
+                        } else if (card.id === 'M8' && state.activeMagicSources.length === 2) {
+                            const my1 = state.playerField[state.activeMagicSources[0]];
+                            const my2 = state.playerField[state.activeMagicSources[1]];
+                            if (my1.num + my2.num > state.aiField[idx].num) valid = true;
                         }
                     }
                     if (valid) slot.classList.add('slot-valid-target');
@@ -1709,21 +1811,34 @@
                 state.draggedHandIdx = state.selectedHandIdx;
                 const card = state.playerHand[state.selectedHandIdx];
                 
-                if (card.type === 'magic' && ['M4', 'M6', 'M7'].includes(card.id)) {
-                    if (state.activeMagicSourceIdx === null) {
+                if (card.type === 'magic' && ['M4', 'M6', 'M7', 'M8', 'M10'].includes(card.id)) {
+                    const requiredSources = card.id === 'M8' ? 2 : 1;
+
+                    if (state.activeMagicSources.length < requiredSources) {
                         if (side === 'player' && state.playerField[idx]) {
-                            state.activeMagicSourceIdx = idx;
-                            setStatus("이제 마법을 시전할 적 몬스터를 선택하게.");
+                            const pos = state.activeMagicSources.indexOf(idx);
+                            if (pos !== -1) {
+                                state.activeMagicSources.splice(pos, 1);
+                                setStatus("매개체 선택이 취소되었네.");
+                            } else {
+                                state.activeMagicSources.push(idx);
+                                if (state.activeMagicSources.length === requiredSources) {
+                                    setStatus("마법을 시전할 적 몬스터를 선택하게.");
+                                } else {
+                                    setStatus(`매개체가 될 아군 몬스터를 선택하게. (${state.activeMagicSources.length}/${requiredSources})`);
+                                }
+                            }
                             updateUI();
                         } else setStatus("먼저 마법의 매개체가 될 아군 몬스터를 선택해야 하네.");
                     } else {
-                        if (side === 'ai' && state.aiField[idx]) handleTwoTargetMagicDrop(card, state.activeMagicSourceIdx, idx);
+                        if (side === 'ai' && state.aiField[idx]) handleMultiTargetMagicDrop(card, state.activeMagicSources, idx);
                         else if (side === 'player' && state.playerField[idx]) {
-                            if (state.activeMagicSourceIdx === idx) {
-                                state.activeMagicSourceIdx = null; 
-                                setStatus("매개체 선택이 취소되었네.");
+                            const pos = state.activeMagicSources.indexOf(idx);
+                            if (pos !== -1) {
+                                state.activeMagicSources.splice(pos, 1);
+                                setStatus(`매개체 선택이 취소되었네. (${state.activeMagicSources.length}/${requiredSources})`);
                             } else {
-                                state.activeMagicSourceIdx = idx;
+                                state.activeMagicSources[requiredSources - 1] = idx; 
                                 setStatus("마법을 시전할 적 몬스터를 선택하게.");
                             }
                             updateUI();
@@ -1763,13 +1878,15 @@
             }
             state.draggedHandIdx = idx;
             state.selectedHandIdx = idx;
-            state.activeMagicSourceIdx = null; 
+            state.activeMagicSources = []; 
             e.dataTransfer.effectAllowed = 'copyMove';
             e.dataTransfer.setData('text/plain', idx);
             setTimeout(() => {
                 e.target.classList.add('dragging');
                 updateUI();
-                if (card.type === 'magic' && ['M4', 'M6', 'M7'].includes(card.id)) setStatus("[마법] 매개체가 될 아군 몬스터를 향해 던지게.");
+                if (card.type === 'magic' && ['M4', 'M6', 'M7', 'M8', 'M10'].includes(card.id)) setStatus("[마법] 매개체가 될 아군 몬스터를 향해 던지게.");
+                else if (card.id === 'M9') setStatus("[마법] 능력을 사용할 내 위대한 소수를 지정하게.");
+                else if (card.id === 'M11') setStatus("[마법] 빈 곳을 눌러 덱을 교체하게.");
                 else setStatus(card.type === 'monster' ? "소환할 자리를 선택하게." : "마법을 사용할 타겟을 선택하게.");
             }, 0);
         }
@@ -1896,6 +2013,39 @@
             } else if (card.id === 'M5' && side === 'player' && state.playerField[idx]) {
                 state.playerField[idx].num *= 2;
                 addLog(`배수 마법! 힘 2배 증가.`); success = true;
+            } else if (card.id === 'M9' && side === 'player' && state.playerField[idx]) {
+                const m = state.playerField[idx];
+                if (m.isPrime) {
+                    const power = m.num + (gcd(m.num, state.baseNumber) > 1 ? 3 : 0);
+                    const dmg = Math.floor(power * 0.5);
+                    state.aiHP -= dmg;
+                    showEffect('🩸', 'ai-avatar-container', -1);
+                    showDamage(dmg, 'ai-avatar-container');
+                    addLog(`소수 폭격! 적 본체에 ${dmg} 피해.`);
+                    success = true;
+                } else {
+                    setStatus("위대한 소수(황금색 카드)에만 시전할 수 있네.");
+                }
+            } else if (card.id === 'M11' && side === 'player') {
+                state.playerHand.splice(state.draggedHandIdx !== null ? state.draggedHandIdx : state.selectedHandIdx, 1);
+                state.playerHand = [];
+                let draws = 0;
+                while(state.playerHand.length < 6 && state.playerDeck.length > 0) {
+                    const dIdx = state.playerDeck.findIndex(c => !c.isPrime);
+                    if (dIdx !== -1) {
+                        state.playerHand.push(state.playerDeck.splice(dIdx, 1)[0]);
+                        draws++;
+                    } else break;
+                }
+                addLog(`슈퍼 드로우! 카드를 ${draws}장 뽑았네.`);
+                
+                state.playerAP--; 
+                state.draggedHandIdx = null; 
+                state.selectedHandIdx = null; 
+                state.activeMagicSources = [];
+                updateUI();
+                if (state.isPvpMode) pushPvpState(`${myProfile.name}이(가) 슈퍼 드로우를 시전했네.`);
+                return;
             } else {
                 setStatus("유효하지 않은 대상일세.");
             }
@@ -1907,18 +2057,19 @@
             }
         }
 
-        function handleTwoTargetMagicDrop(card, sourceIdx, targetIdx) {
+        function handleMultiTargetMagicDrop(card, sources, targetIdx) {
             if (state.playerAP <= 0) return setStatus("AP가 부족하네.");
             let success = false;
-            const myCard = state.playerField[sourceIdx];
             const enemy = state.aiField[targetIdx];
 
             if (card.id === 'M4') {
+                const myCard = state.playerField[sources[0]];
                 if (enemy.num % myCard.num === 0 || myCard.num % enemy.num === 0) {
                     state.aiField[targetIdx].num = Math.floor(enemy.num / myCard.num) || 1;
                     addLog(`약수 마법! 적 약화.`); success = true;
                 } else setStatus("약수/배수 관계가 아닐세.");
             } else if (card.id === 'M6') {
+                const myCard = state.playerField[sources[0]];
                 if (enemy.num % myCard.num === 0) {
                     state.aiField[targetIdx] = null;
                     showEffect('💥', 'ai-field', targetIdx);
@@ -1926,19 +2077,36 @@
                     addLog("배수 공격! 적 파괴."); success = true;
                 } else setStatus(`적 카드가 ${myCard.num}의 배수가 아닐세.`);
             } else if (card.id === 'M7') {
+                const myCard = state.playerField[sources[0]];
                 if (myCard.num % enemy.num === 0) {
                     state.aiField[targetIdx] = null;
                     showEffect('🗡️', 'ai-field', targetIdx);
                     triggerImpact(); 
                     addLog("약수 침투! 적 파괴."); success = true;
                 } else setStatus(`적 카드가 ${myCard.num}의 약수가 아닐세.`);
+            } else if (card.id === 'M8') {
+                const my1 = state.playerField[sources[0]];
+                const my2 = state.playerField[sources[1]];
+                if (my1.num + my2.num > enemy.num) {
+                    state.aiField[targetIdx] = null;
+                    showEffect('💥', 'ai-field', targetIdx);
+                    triggerImpact();
+                    addLog("공명 폭발! 적 파괴."); success = true;
+                } else setStatus(`두 수의 합(${my1.num + my2.num})이 적(${enemy.num})보다 크지 않네.`);
+            } else if (card.id === 'M10') {
+                const myCard = state.playerField[sources[0]];
+                if (enemy.num % myCard.num === 0) {
+                    state.aiField[targetIdx].num = state.baseNumber;
+                    showEffect('✨', 'ai-field', targetIdx);
+                    addLog("약수 지뢰 발동! 적 숫자가 중심수로 변이."); success = true;
+                } else setStatus(`적 카드가 ${myCard.num}의 배수가 아닐세.`);
             }
 
             if (success) {
                 state.playerAP--; 
                 state.playerHand.splice(state.selectedHandIdx, 1);
                 state.selectedHandIdx = null; 
-                state.activeMagicSourceIdx = null;
+                state.activeMagicSources = [];
                 state.draggedHandIdx = null;
                 updateUI();
                 if (state.isPvpMode) pushPvpState(`${myProfile.name}이(가) 대상 지정 마법 [${card.name}]을(를) 발동했네.`);
@@ -1947,11 +2115,13 @@
 
         function selectHandCard(idx) {
             state.selectedHandIdx = state.selectedHandIdx === idx ? null : idx;
-            state.activeMagicSourceIdx = null; 
+            state.activeMagicSources = []; 
             if(state.selectedHandIdx !== null) {
                 const c = state.playerHand[idx];
                 if(c.isPrime) setStatus("11 이상의 소수는 '소수 소환' 마법으로만 강림할 수 있네.");
-                else if (c.type === 'magic' && ['M4', 'M6', 'M7'].includes(c.id)) setStatus("[마법] 먼저 매개체가 될 아군 몬스터를 클릭하게.");
+                else if (c.type === 'magic' && ['M4', 'M6', 'M7', 'M8', 'M10'].includes(c.id)) setStatus("[마법] 먼저 매개체가 될 아군 몬스터를 클릭하게.");
+                else if (c.id === 'M9') setStatus("[마법] 아군의 위대한 소수(황금색)를 클릭하게.");
+                else if (c.id === 'M11') setStatus("[마법] 내 진영의 아무 곳이나 클릭해 발동하게.");
                 else setStatus(c.type === 'monster' ? "배치할 빈 곳이나 제물 위를 클릭하게." : "타겟을 지정하게.");
             }
             else setStatus("선택 해제됨.");
@@ -1963,7 +2133,7 @@
             if(!state.isPlayerTurn || state.playerAP <= 0 || state.selectedHandIdx === null) return;
             state.playerAP--; setStatus("카드를 버렸네.");
             state.playerHand.splice(state.selectedHandIdx, 1);
-            state.selectedHandIdx = null; state.activeMagicSourceIdx = null; updateUI();
+            state.selectedHandIdx = null; state.activeMagicSources = []; updateUI();
             if(state.isPvpMode) pushPvpState(`${myProfile.name}이(가) 카드를 버렸네.`);
         }
 
@@ -1975,7 +2145,7 @@
             if (idx !== -1) {
                 state.playerHand.push(state.playerDeck.splice(idx, 1)[0]);
                 state.playerAP--; 
-                state.activeMagicSourceIdx = null;
+                state.activeMagicSources = [];
                 addLog("새 카드를 뽑았네."); updateUI();
                 if(state.isPvpMode) pushPvpState(`${myProfile.name}이(가) 카드를 뽑았네.`);
             } else {
@@ -2071,7 +2241,7 @@
 
             if (!state.isPlayerTurn || state.isProcessing) return;
             state.isPlayerTurn = false; state.selectedHandIdx = null; state.selectedFieldIdx = null;
-            state.activeMagicSourceIdx = null;
+            state.activeMagicSources = [];
             
             showTurnBanner(false); 
 
@@ -2362,6 +2532,7 @@
                 if (state.isPvpMode && currentRoomId && isHost) {
                     db.ref('rooms/' + currentRoomId).update({ status: 'finished' });
                 }
+                stopTimer();
                 state.isTutorial = false;
                 return true;
             }
@@ -2373,11 +2544,17 @@
             if(!container) return;
             container.innerHTML = '';
             MAGIC_TYPES.forEach(magic => {
+                let isGreen = magic.id === 'M11';
+                let bgClass = isGreen ? 'bg-[#064e3b]' : 'bg-[#1a1c23]';
+                let borderClass = isGreen ? 'border-[#10b981]/50' : 'border-purple-900/50';
+                let textClass = isGreen ? 'text-[#34d399]' : 'text-purple-400';
+                let borderColor2 = isGreen ? 'border-[#10b981]/30' : 'border-purple-800/50';
+
                 const el = document.createElement('div');
-                el.className = 'border border-purple-900/50 bg-[#1a1c23] p-5 rounded-lg flex flex-col gap-3 shadow-lg';
+                el.className = `border ${borderClass} ${bgClass} p-5 rounded-lg flex flex-col gap-3 shadow-lg`;
                 el.innerHTML = `
-                    <div class="flex items-center justify-between border-b border-purple-800/50 pb-2 mb-1">
-                        <span class="text-purple-400 font-bold text-xs uppercase tracking-widest">MAGIC</span>
+                    <div class="flex items-center justify-between border-b ${borderColor2} pb-2 mb-1">
+                        <span class="${textClass} font-bold text-xs uppercase tracking-widest">MAGIC</span>
                         <span class="text-[var(--parchment)] font-black text-sm drop-shadow-sm">${magic.name}</span>
                     </div>
                     <p class="text-xs opacity-80 leading-relaxed text-[var(--parchment)]">${magic.desc}</p>
