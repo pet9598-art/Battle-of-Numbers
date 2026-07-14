@@ -7,7 +7,6 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
     
-    <!-- Firebase SDK 연동 -->
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
@@ -19,7 +18,7 @@
             --ink: #2b1f19;
             --blood: #b91c1c;
             --magic: #4c1d95;
-            --forest-dark: #0f1115;
+            --forest-dark: #15181e; /* 약간 밝게 조정 */
             --glow-gold: rgba(234, 179, 8, 0.6);
             --star-gold: #eab308;
             --rare-glow: 0 0 20px rgba(34, 211, 238, 0.6);
@@ -36,19 +35,22 @@
             padding: 0;
         }
 
+        /* 시야를 너무 가리던 비네팅 효과 완화 (가장자리 밝게) */
         .vignette {
             position: fixed;
             top: 0; left: 0; width: 100%; height: 100%;
-            background: radial-gradient(circle at 50% 50%, transparent 20%, rgba(0,0,0,0.8) 90%, #000 100%);
+            /* 기존: radial-gradient(circle at 50% 50%, transparent 20%, rgba(0,0,0,0.8) 90%, #000 100%); */
+            background: radial-gradient(circle at 50% 50%, transparent 30%, rgba(0,0,0,0.4) 85%, rgba(0,0,0,0.65) 100%);
             pointer-events: none;
             z-index: 50;
         }
 
-        /* 테이블 질감 강화 */
+        /* 테이블 질감 강화 및 배경 밝기 개선 */
         .table-surface {
-            background-color: #1a1c23;
-            background-image: radial-gradient(circle at 50% 50%, #2a2d38 0%, #0a0b0e 100%);
-            box-shadow: inset 0 0 150px #000;
+            background-color: #21242d; /* 기본 배경색 약간 밝게 */
+            background-image: radial-gradient(circle at 50% 50%, #343745 0%, #15171d 100%); /* 그라데이션 밝게 */
+            /* 기존 그림자가 너무 짙어 화면 외곽을 어둡게 만듦 -> 완화 */
+            box-shadow: inset 0 0 80px rgba(0,0,0,0.8); 
         }
 
         /* --- 프리미엄 카드 디자인 --- */
@@ -108,12 +110,12 @@
         
         /* 슬롯 디자인 */
         .slot {
-            border: 2px dashed rgba(212, 180, 131, 0.2);
-            background: rgba(0,0,0,0.6);
+            border: 2px dashed rgba(212, 180, 131, 0.3); /* 슬롯 점선 약간 더 잘보이게 */
+            background: rgba(0,0,0,0.4); /* 슬롯 배경 조금 밝게 */
             border-radius: 8px;
             transition: all 0.3s;
             position: relative;
-            box-shadow: inset 0 4px 10px rgba(0,0,0,0.8);
+            box-shadow: inset 0 4px 10px rgba(0,0,0,0.5);
         }
         .slot-valid-target { border-color: #fbbf24 !important; background: rgba(251, 191, 36, 0.15) !important; box-shadow: inset 0 0 20px rgba(251, 191, 36, 0.5); cursor: pointer; }
         .slot-invalid-target { border-color: #ef4444 !important; background: rgba(239, 68, 68, 0.15) !important; }
@@ -247,6 +249,7 @@
     </style>
 </head>
 <body class="table-surface">
+    <!-- 비네팅 오버레이 -->
     <div class="vignette"></div>
 
     <div id="home-screen" class="screen active flex-col items-center justify-center p-4 z-10">
@@ -272,7 +275,6 @@
         </div>
     </div>
 
-    <!-- PVP 프로필 생성 모달 -->
     <div id="profile-modal" class="fixed inset-0 hidden items-center justify-center z-[200] p-6 bg-black/95 backdrop-blur-md">
         <div class="border-2 border-red-900 bg-[#120a0a] p-8 max-w-sm w-full shadow-[0_0_50px_rgba(153,27,27,0.4)] flex flex-col items-center rounded-lg">
             <h3 class="text-2xl font-black mb-2 uppercase tracking-widest text-red-500">영혼 각인</h3>
@@ -297,7 +299,6 @@
         </div>
     </div>
 
-    <!-- PVP 로비 화면 -->
     <div id="pvp-lobby-screen" class="screen flex-col items-center p-6 overflow-y-auto z-10 hide-scrollbar">
         <button onclick="exitLobby()" class="absolute top-6 left-6 text-red-500 hover:opacity-50 transition-all font-bold">
             [ 투기장 나가기 ]
@@ -332,7 +333,6 @@
         </div>
     </div>
 
-    <!-- 방 만들기 모달 -->
     <div id="create-room-modal" class="fixed inset-0 hidden items-center justify-center z-[200] p-6 bg-black/95 backdrop-blur-md">
         <div class="border-2 border-red-900 bg-[#120a0a] p-8 max-w-sm w-full shadow-[0_0_50px_rgba(153,27,27,0.4)] rounded-lg">
             <h3 class="text-2xl font-black mb-6 uppercase tracking-widest text-red-500 text-center">전장 개설</h3>
@@ -348,7 +348,6 @@
         </div>
     </div>
 
-    <!-- PVP 대기방 화면 -->
     <div id="pvp-waiting-screen" class="screen flex-col items-center p-6 overflow-y-auto z-10 hide-scrollbar">
         <button onclick="leaveWaitingRoom()" class="absolute top-6 left-6 text-red-500 hover:opacity-50 transition-all font-bold">
             [ 전장 이탈 ]
@@ -398,7 +397,6 @@
         </div>
     </div>
 
-    <!-- 도감 화면 -->
     <div id="dictionary-screen" class="screen flex-col items-center p-6 overflow-y-auto z-10 hide-scrollbar">
         <button onclick="showScreen('home-screen')" class="absolute top-6 left-6 text-[var(--parchment)] hover:opacity-50 transition-all font-bold">
             [ 되돌아가기 ]
@@ -434,7 +432,7 @@
                     </div>
                 </div>
             </section>
-            <!-- 몬스터 위계 설명 추가 -->
+            <!-- 몬스터 위계 설명 -->
             <section>
                 <h3 class="text-2xl font-bold border-b-2 border-[var(--parchment-dark)] pb-2 mb-6 text-yellow-500">위계 (몬스터 등급)</h3>
                 <div class="grid grid-cols-1 gap-4">
@@ -464,7 +462,6 @@
         </div>
     </div>
 
-    <!-- 로컬 게임 스테이지 선택 -->
     <div id="stage-screen" class="screen flex-col items-center p-6 overflow-y-auto z-10">
         <button onclick="showScreen('home-screen')" class="absolute top-6 left-6 text-[var(--parchment)] hover:opacity-50 transition-all font-bold">
             [ 되돌아가기 ]
@@ -484,6 +481,7 @@
         </div>
     </div>
 
+    <!-- 운명의 주사위 씬 -->
     <div id="dice-screen" class="screen flex-col items-center justify-center z-[60] bg-black/95 backdrop-blur-sm">
         <h2 class="text-3xl font-bold mb-12 tracking-widest uppercase text-[var(--star-gold)]">운명의 주사위</h2>
         <div class="flex gap-12 mb-12">
@@ -585,7 +583,7 @@
                         <div class="flex items-center gap-2">
                             <span class="text-[9px] uppercase font-bold opacity-50 tracking-widest">AP</span>
                             <div id="ap-container" class="flex gap-1.5">
-                                <!-- JS에서 AP 크리스탈이 4개 렌더링됩니다 -->
+                                <!-- JS에서 AP 크리스탈 렌더링 -->
                             </div>
                         </div>
                         <div class="flex items-center gap-2">
@@ -626,7 +624,6 @@
             <!-- 패(Hand) 영역 -->
             <div class="mt-3 relative w-full max-w-5xl mx-auto">
                 <div class="absolute inset-x-0 top-1/2 -translate-y-1/2 h-12 bg-gradient-to-r from-transparent via-[var(--glow-gold)] to-transparent opacity-5 pointer-events-none rounded-full blur-xl"></div>
-                <!-- 찌그러짐 방지를 위해 높이를 넉넉히 주고 flex-shrink-0 (shrink-0)을 활용 -->
                 <div id="card-hand" class="flex justify-start md:justify-center gap-3 h-32 md:h-36 overflow-x-auto hide-scrollbar py-2 px-6 snap-x items-center relative z-10"></div>
             </div>
             
@@ -638,7 +635,6 @@
         <div id="effect-layer" class="fixed inset-0 pointer-events-none z-50 flex items-center justify-center"></div>
     </div>
 
-    <!-- 결과 확인 모달 -->
     <div id="result-modal" class="fixed inset-0 hidden items-center justify-center z-[200] p-6 bg-black/95 backdrop-blur-md">
         <div class="border-2 border-[var(--parchment-dark)] bg-[#1a1c23] p-10 max-w-sm w-full text-center shadow-[0_0_50px_rgba(212,180,131,0.3)] rounded-lg">
             <div id="result-icon" class="text-7xl mb-6 drop-shadow-lg">💀</div>
@@ -718,9 +714,8 @@
         let currentRoomId = null;
         let currentRoomData = null;
         let isHost = false;
-        let timerInterval = null; // 타이머 인터벌 변수
+        let timerInterval = null;
 
-        // 타이머 제어 함수
         function startTimer() {
             if (!state.isPvpMode) return;
             stopTimer();
@@ -1207,7 +1202,7 @@
                     startTimer();
                 }
             } else if (prevTurnCount !== state.turnCount) {
-                startTimer(); // 예비 타이머 초기화
+                startTimer();
             }
 
             if (gs.lastLog && gs.lastLog !== state.lastLog) {
@@ -1415,7 +1410,7 @@
             document.getElementById('ai-avatar').innerText = enemy.icon;
             
             state.isGameOver = false;
-            state.isPlayerTurn = false; // 강제 초기화로 syncPvpState에서 배너 및 타이머를 확실하게 트리거
+            state.isPlayerTurn = false;
             
             syncPvpState(currentRoomData.gameState);
             updateInfoPanel(null); 
@@ -1425,23 +1420,19 @@
         function buildDeck(range) {
             let deck = [];
             
-            // 1. 마법 카드 종류별로 1장씩 고정 배치 (총 11장)
             MAGIC_TYPES.forEach(magic => {
                 deck.push({ type: 'magic', ...magic });
             });
             
-            // 2. 희귀 제물 카드(1) 3장 고정 배치
             for (let i = 0; i < 3; i++) {
                 deck.push({ type: 'monster', num: 1, stars: 1, ready: false, isPrime: false });
             }
 
-            // 3. 위대한 소수(Prime) 3장 고정 배치
             const primeList = [11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97];
             for (let i = 0; i < 3; i++) {
                 deck.push({ type: 'monster', num: primeList[Math.floor(Math.random() * primeList.length)], stars: 1, ready: false, isPrime: true });
             }
             
-            // 4. 나머지 33장은 위계에 맞게 일반 몬스터로 랜덤 생성 (11+3+3+33 = 총 50장)
             for(let i = 0; i < 33; i++) {
                 deck.push(generateNormalMonster(range));
             }
@@ -1462,7 +1453,7 @@
                     else if (rand < 0.80) num = Math.floor(Math.random() * 20) + 10;
                     else num = Math.floor(Math.random() * (range - 29)) + 30;
                 }
-            } while (num === 1 || (num >= 11 && isPrime(num))); // 1과 소수 중복 등장 원천 차단
+            } while (num === 1 || (num >= 11 && isPrime(num)));
             
             let stars = 1;
             if (num >= 30) stars = 3;
@@ -1565,8 +1556,9 @@
             document.getElementById('current-turn-label').className = state.isPlayerTurn ? "text-lg md:text-xl font-black tracking-widest text-[var(--star-gold)] drop-shadow-md" : "text-lg md:text-xl font-black tracking-widest text-red-500 drop-shadow-md";
             document.getElementById('turn-count').innerText = `TURN ${state.turnCount.toString().padStart(2, '0')}`;
 
-            document.getElementById('btn-draw').disabled = !state.isPlayerTurn || state.playerAP <= 0 || state.playerHand.length >= 6 || state.isTutorial;
-            document.getElementById('btn-discard').disabled = !state.isPlayerTurn || state.playerAP <= 0 || state.selectedHandIdx === null || state.isTutorial;
+            const canDraw = state.playerDeck.some(c => !c.isPrime);
+            document.getElementById('btn-draw').disabled = !state.isPlayerTurn || state.playerAP <= 0 || state.playerHand.length >= 6 || state.isTutorial || state.isProcessing || !canDraw;
+            document.getElementById('btn-discard').disabled = !state.isPlayerTurn || state.playerAP <= 0 || state.selectedHandIdx === null || state.isTutorial || state.isProcessing;
             document.getElementById('btn-end-turn').disabled = !state.isPlayerTurn || state.isProcessing;
 
             renderHand();
@@ -2134,7 +2126,7 @@
 
         function discardAction() {
             if(state.isTutorial) return setStatus("튜토리얼 중에는 막혀있다네.");
-            if(!state.isPlayerTurn || state.playerAP <= 0 || state.selectedHandIdx === null) return;
+            if(!state.isPlayerTurn || state.playerAP <= 0 || state.selectedHandIdx === null || state.isProcessing) return;
             state.playerAP--; setStatus("카드를 버렸네.");
             state.playerHand.splice(state.selectedHandIdx, 1);
             state.selectedHandIdx = null; state.activeMagicSources = []; updateUI();
@@ -2143,7 +2135,7 @@
 
         function drawAction() {
             if(state.isTutorial) return setStatus("튜토리얼 중에는 막혀있다네.");
-            if(!state.isPlayerTurn || state.playerAP <= 0 || state.playerHand.length >= 6) return;
+            if(!state.isPlayerTurn || state.playerAP <= 0 || state.playerHand.length >= 6 || state.isProcessing) return;
             
             const idx = state.playerDeck.findIndex(c => !c.isPrime);
             if (idx !== -1) {
@@ -2445,10 +2437,12 @@
             for(let i=5; i*i<=num; i+=6) if(num%i===0 || num%(i+2)===0) return false;
             return true;
         }
+        
         function setStatus(msg) {
             const statusEl = document.getElementById('game-status');
             if (statusEl) statusEl.innerText = msg;
         }
+        
         function addLog(msg) {
             const log = document.getElementById('battle-log');
             if(!log) return;
@@ -2566,6 +2560,8 @@
                 container.appendChild(el);
             });
         }
+        
+        // 초기 도감 렌더링
         renderDictionary();
     </script>
 </body>
